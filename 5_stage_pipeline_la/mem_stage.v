@@ -9,6 +9,7 @@ module mem_stage (
     input  wire [`ES_TO_MS_BUS_WD-1:0] es_to_ms_bus, 
     output wire                        ms_to_ws_valid, // hs: MEM to WB valid
     output wire [`MS_TO_WS_BUS_WD-1:0] ms_to_ws_bus,
+    output wire [`FWD_BUS_WD-1:0]      ms_fwd_bus,
     input  wire [31:0]                 data_sram_rdata
 );
     // TODO: thanh ghi ms_valid, es_to_ms_bus_r (R5)
@@ -38,4 +39,6 @@ module mem_stage (
     wire [4:0] dest = es_to_ms_bus_r[68:64];
     wire [31:0] ms_pc = es_to_ms_bus_r[31:0];
     assign ms_to_ws_bus = {gr_we, dest, final_result, ms_pc};
+
+    assign ms_fwd_bus = {ms_valid && gr_we, 1'b0, dest, final_result};
 endmodule

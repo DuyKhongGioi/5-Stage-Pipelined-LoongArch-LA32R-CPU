@@ -9,6 +9,7 @@ module exe_stage (
     input  wire [`DS_TO_ES_BUS_WD-1:0] ds_to_es_bus,
     output wire                        es_to_ms_valid, // hs
     output wire [`ES_TO_MS_BUS_WD-1:0] es_to_ms_bus,
+    output wire [`FWD_BUS_WD-1:0]      es_fwd_bus,
     output wire                        data_sram_en,
     output wire [3:0]                  data_sram_we,
     output wire [31:0]                 data_sram_addr,
@@ -72,4 +73,7 @@ module exe_stage (
     wire [68:64] dest = ds_to_es_bus_r[132:128];
     assign es_pc = ds_to_es_bus_r[31:0];
     assign es_to_ms_bus = {res_from_mem, gr_we, dest, alu_result, es_pc};
+
+    // [38] es_reg_wr, [37] load_use, [36:32] dest reg, [31:0] result_fwd
+    assign es_fwd_bus = {es_valid && gr_we, res_from_mem, dest, alu_result};
 endmodule

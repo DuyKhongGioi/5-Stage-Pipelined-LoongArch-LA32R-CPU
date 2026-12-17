@@ -7,6 +7,7 @@ module wb_stage (
     input  wire                        ms_to_ws_valid, // hs: MEM to WB valid
     input  wire [`MS_TO_WS_BUS_WD-1:0] ms_to_ws_bus,
     output wire [`WS_TO_RF_BUS_WD-1:0] ws_to_rf_bus,
+    output wire [`FWD_BUS_WD-1:0]      ws_fwd_bus,
     output wire [31:0]                 debug_wb_pc,
     output wire [3:0]                  debug_wb_rf_we,
     output wire [4:0]                  debug_wb_rf_wnum,
@@ -41,4 +42,6 @@ module wb_stage (
     assign debug_wb_rf_wdata = rf_wdata;
     assign debug_wb_rf_we = {4{rf_we}};
     assign debug_wb_rf_wnum = rf_waddr;
+
+    assign ws_fwd_bus = {ws_valid && gr_we, 1'b0, rf_waddr, rf_wdata};
 endmodule

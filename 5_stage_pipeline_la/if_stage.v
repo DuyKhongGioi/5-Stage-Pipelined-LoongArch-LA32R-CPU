@@ -15,14 +15,14 @@ module if_stage (
 );
     wire to_fs_valid = ~reset;
     reg fs_valid;
+    wire br_taken;
     // handshake signals
     wire fs_ready_go = 1'b1;
     wire fs_allowin = ~fs_valid || (fs_ready_go && ds_allowin);
-    assign fs_to_ds_valid = fs_valid  && fs_ready_go;
+    assign fs_to_ds_valid = fs_valid  && fs_ready_go && ~br_taken;
 
     // TODO: tang tien IF: nextpc = br_taken ? br_target : fs_pc + 4 (R1)
     reg [31:0] fs_pc;
-    wire br_taken;
     wire [31:0] br_target;
     assign {br_taken, br_target} = br_bus;
     wire [31:0] nextpc;

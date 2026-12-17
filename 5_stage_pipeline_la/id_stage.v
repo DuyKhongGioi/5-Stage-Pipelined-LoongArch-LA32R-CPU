@@ -10,14 +10,17 @@ module id_stage (
     output wire                        ds_to_es_valid, // ID to EX valid
     output wire [`DS_TO_ES_BUS_WD-1:0] ds_to_es_bus, // ID to EXE bus
     output wire [`BR_BUS_WD-1:0]       br_bus, // branch bus
-    input  wire [`WS_TO_RF_BUS_WD-1:0] ws_to_rf_bus // regfile bus from WB
+    input  wire [`WS_TO_RF_BUS_WD-1:0] ws_to_rf_bus, // regfile bus from WB
+    input  wire [`FWD_BUS_WD-1:0]      es_fwd_bus,
+    input  wire [`FWD_BUS_WD-1:0]      ms_fwd_bus,
+    input  wire [`FWD_BUS_WD-1:0]      ws_fwd_bus 
 );
     // TODO: thanh ghi ds_valid va fs_to_ds_bus_r theo khuon valid/allowin/ready_go (R5)
     // PIPELINE REGISTER
     // Handshake signals
     reg ds_valid;
     reg [`FS_TO_DS_BUS_WD-1:0] fs_to_ds_bus_r;
-    wire ds_ready_go = 1'b1;
+    wire ds_ready_go;
     assign ds_allowin = ~ds_valid || (ds_ready_go && es_allowin);
     assign ds_to_es_valid = ds_ready_go && ds_valid;
     always @(posedge clk) begin 
@@ -117,13 +120,14 @@ module id_stage (
     assign {rf_we, rf_waddr, rf_wdata} = ws_to_rf_bus;
     wire [4:0] rf_raddr1 = rj;
     wire [4:0] rf_raddr2 = src_reg_is_rd ? rd : rk;
+    wire [31:0] rf_rdata1, rf_rdata2;
     wire [31:0] rj_value, rkd_value;
     regfile u_rf(
     .clk(clk),
     .raddr1(rf_raddr1),
-    .rdata1(rj_value),
+    .rdata1(rf_rdata1),
     .raddr2(rf_raddr2),
-    .rdata2(rkd_value),
+    .rdata2(rf_rdata2),
     .we(rf_we),
     .waddr(rf_waddr),
     .wdata(rf_wdata)
@@ -131,7 +135,7 @@ module id_stage (
     // TODO: dieu kien va dich nhay, br_bus (R8)
     wire rj_eq_rkd = (rj_value == rkd_value);
     wire br_taken = ((rj_eq_rkd && inst_beq) || (~rj_eq_rkd && inst_bne)
-                    || inst_jirl || inst_bl || inst_b) && ds_valid;
+                    || inst_jirl || inst_bl || inst_b) && ds_valid && ds_ready_go; // add ds_ready_go to stall branch inst
     wire [31:0] br_offs = (inst_jirl || inst_beq || inst_bne) ? 
                           {{14{i16[15]}}, i16, 2'b00} : {{4{i26[25]}}, i26, 2'b00};
     wire [31:0] br_target = inst_jirl ? (rj_value + br_offs) : (ds_pc + br_offs);
@@ -160,6 +164,39 @@ module id_stage (
     assign ds_to_es_bus[95:64] = rj_value;
     assign ds_to_es_bus[63:32] = rkd_value;
     assign ds_to_es_bus[31:0] = ds_pc;
+
+    // TODO: forwarding and cancel instructions logic 
+    wire use_rj = ~(inst_lu12i_w || inst_b || inst_bl);
+    wire use_rkd = inst_add_w || inst_sub_w || inst_slt || inst_sltu ||
+                   inst_nor || inst_and || inst_or || inst_xor ||
+                   inst_st_w || inst_beq || inst_bne;
     
+    wire es_wr, ms_wr, ws_wr;
+    wire es_load, ms_load, ws_load;
+    wire [4:0] es_dest, ms_dest, ws_dest;
+    wire [31:0] es_val, ms_val, ws_val;
+    assign {es_wr, es_load, es_dest, es_val} = es_fwd_bus;
+    assign {ms_wr, ms_load, ms_dest, ms_val} = ms_fwd_bus;
+    assign {ws_wr, ws_load, ws_dest, ws_val} = ws_fwd_bus;
+    wire rj_es_dpd, rj_ms_dpd, rj_ws_dpd;
+    wire rkd_es_dpd, rkd_ms_dpd, rkd_ws_dpd;
+    dpd_detector es_rj_dpd  (.reg_wr(es_wr), .dpd_dest(es_dest), .ds_dest(rf_raddr1), .is_dpd(rj_es_dpd));
+    dpd_detector ms_rj_dpd  (.reg_wr(ms_wr), .dpd_dest(ms_dest), .ds_dest(rf_raddr1), .is_dpd(rj_ms_dpd));
+    dpd_detector ws_rj_dpd  (.reg_wr(ws_wr), .dpd_dest(ws_dest), .ds_dest(rf_raddr1), .is_dpd(rj_ws_dpd));
+    dpd_detector es_rkd_dpd (.reg_wr(es_wr), .dpd_dest(es_dest), .ds_dest(rf_raddr2), .is_dpd(rkd_es_dpd));
+    dpd_detector ms_rkd_dpd (.reg_wr(ms_wr), .dpd_dest(ms_dest), .ds_dest(rf_raddr2), .is_dpd(rkd_ms_dpd));
+    dpd_detector ws_rkd_dpd (.reg_wr(ws_wr), .dpd_dest(ws_dest), .ds_dest(rf_raddr2), .is_dpd(rkd_ws_dpd));
+
+    assign rj_value = rj_es_dpd ? es_val :
+                      rj_ms_dpd ? ms_val :
+                      rj_ws_dpd ? ws_val :
+                      rf_rdata1;
+    assign rkd_value = rkd_es_dpd ? es_val :
+                       rkd_ms_dpd ? ms_val :
+                       rkd_ws_dpd ? ws_val :
+                       rf_rdata2;
+    wire load_use = es_load && ((use_rj && rj_es_dpd) || 
+                                (use_rkd && rkd_es_dpd));
+    assign ds_ready_go = ~load_use;
 
 endmodule

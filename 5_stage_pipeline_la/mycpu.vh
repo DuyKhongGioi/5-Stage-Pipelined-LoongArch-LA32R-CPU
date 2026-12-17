@@ -5,3 +5,4 @@
 `define ES_TO_MS_BUS_WD 71      // {res_from_mem, gr_we, dest, alu_result, pc}
 `define MS_TO_WS_BUS_WD 70      // {gr_we, dest, final_result, pc}
 `define WS_TO_RF_BUS_WD 38      // {rf_we, rf_waddr, rf_wdata}
+`define FWD_BUS_WD      39       // {valid ^ gr_we, dest}

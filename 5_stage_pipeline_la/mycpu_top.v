@@ -29,6 +29,9 @@ module mycpu_top (
     wire [`MS_TO_WS_BUS_WD-1:0] ms_to_ws_bus;
     wire [`WS_TO_RF_BUS_WD-1:0] ws_to_rf_bus;
     wire [`BR_BUS_WD-1:0]       br_bus;
+    wire [`FWD_BUS_WD-1:0]      es_fwd_bus;
+    wire [`FWD_BUS_WD-1:0]      ms_fwd_bus;
+    wire [`FWD_BUS_WD-1:0]      ws_fwd_bus;
 
     if_stage  u_if  (.clk(clk), .reset(reset), .ds_allowin(ds_allowin), .br_bus(br_bus),
                      .fs_to_ds_valid(fs_to_ds_valid), .fs_to_ds_bus(fs_to_ds_bus),
@@ -37,18 +40,18 @@ module mycpu_top (
     id_stage  u_id  (.clk(clk), .reset(reset), .es_allowin(es_allowin), .ds_allowin(ds_allowin),
                      .fs_to_ds_valid(fs_to_ds_valid), .fs_to_ds_bus(fs_to_ds_bus),
                      .ds_to_es_valid(ds_to_es_valid), .ds_to_es_bus(ds_to_es_bus), .br_bus(br_bus),
-                     .ws_to_rf_bus(ws_to_rf_bus));
+                     .ws_to_rf_bus(ws_to_rf_bus), .es_fwd_bus(es_fwd_bus), .ms_fwd_bus(ms_fwd_bus), .ws_fwd_bus(ws_fwd_bus));
     exe_stage u_exe (.clk(clk), .reset(reset), .ms_allowin(ms_allowin), .es_allowin(es_allowin),
                      .ds_to_es_valid(ds_to_es_valid), .ds_to_es_bus(ds_to_es_bus),
-                     .es_to_ms_valid(es_to_ms_valid), .es_to_ms_bus(es_to_ms_bus),
+                     .es_to_ms_valid(es_to_ms_valid), .es_to_ms_bus(es_to_ms_bus), .es_fwd_bus(es_fwd_bus),
                      .data_sram_en(data_sram_en), .data_sram_we(data_sram_we),
                      .data_sram_addr(data_sram_addr), .data_sram_wdata(data_sram_wdata));
     mem_stage u_mem (.clk(clk), .reset(reset), .ws_allowin(ws_allowin), .ms_allowin(ms_allowin),
                      .es_to_ms_valid(es_to_ms_valid), .es_to_ms_bus(es_to_ms_bus),
-                     .ms_to_ws_valid(ms_to_ws_valid), .ms_to_ws_bus(ms_to_ws_bus),
+                     .ms_to_ws_valid(ms_to_ws_valid), .ms_to_ws_bus(ms_to_ws_bus), .ms_fwd_bus(ms_fwd_bus),
                      .data_sram_rdata(data_sram_rdata));
     wb_stage  u_wb  (.clk(clk), .reset(reset), .ws_allowin(ws_allowin),
-                     .ms_to_ws_valid(ms_to_ws_valid), .ms_to_ws_bus(ms_to_ws_bus), .ws_to_rf_bus(ws_to_rf_bus),
+                     .ms_to_ws_valid(ms_to_ws_valid), .ms_to_ws_bus(ms_to_ws_bus), .ws_to_rf_bus(ws_to_rf_bus), .ws_fwd_bus(ws_fwd_bus),
                      .debug_wb_pc(debug_wb_pc), .debug_wb_rf_we(debug_wb_rf_we),
                      .debug_wb_rf_wnum(debug_wb_rf_wnum), .debug_wb_rf_wdata(debug_wb_rf_wdata));
 endmodule
